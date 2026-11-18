@@ -72,16 +72,8 @@ The first three of these moved a score in this study by two points or more.
 4. Pin `scipy<1.14` for SciCode. Two test problems import `scipy.integrate.simps`, which SciPy 1.14 removed, so in a fresh environment every model fails those 4 sub-steps at import.
 5. Compare a post-trained model with its base under the same settings, rather than with a number from another report.
 
-## Next
+## Reproducing this
 
-This started as the baseline for training a smaller model on scientific code, with reinforcement learning on rewards checked by running the code. The aim is to make a model more reliable on SciCode without the token cost and without losing instruction following. Development starts on Qwen3.5-4B and 9B, measured with the same harness:
+The harness, configs and run scripts are at [github.com/mpvasilis/sage-reeval](https://github.com/mpvasilis/sage-reeval). Each model runs on a single 96 GB GPU, and everything in this post cost about US$50 of rented GPU time. If you get different numbers, especially for SciCode with background, I'd like to hear about it.
 
-| | Qwen3.5-4B | Qwen3.5-9B |
-|---|---|---|
-| SciCode, pass@1 | 17.5 | 20.0 |
-| SciCode, solved in at least 1 of 3 seeds | 26.4 | 28.5 |
-| IFBench | 59.7 | 63.8 |
-
-In both models, about nine points separate pass@1 from coverage. That gap is what the training will try to close.
-
-Technical report: LINK_TO_REPORT. Code: [github.com/mpvasilis/sage-reeval](https://github.com/mpvasilis/sage-reeval).
+The technical report, with every table and the per-seed scores, is here: LINK_TO_REPORT.
