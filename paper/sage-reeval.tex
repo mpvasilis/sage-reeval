@@ -1,0 +1,599 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage[round]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+\newcommand{\ci}[2]{[$#1$, $#2$]}
+
+\title{Re-evaluating Sage-A1.5:\\
+The Instruction-Following Gain Reproduces,\\
+the Scientific-Code Gain Does Not}
+\author{Vasileios Balafas}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The model card of Sage-A1.5, a science post-train of Qwen3.6-35B-A3B, reports
+gains over the base model of 17.2 points on IFBench and 7.7 points on SciCode.
+We measure both models under identical settings, with three seeds each,
+bootstrap confidence intervals and paired tests. The IFBench gain reproduces:
+with a 65,536-token budget it is 15.7 points (95\% CI 12.0 to 19.4). The SciCode
+gain does not. It is 2.5 points (0.5 to 4.7) in SciCode's standard setting and
+0.5 points ($-2.6$ to 3.4) when the prompt includes SciCode's scientist-written
+background, the setting closest to the card's scores. In the standard setting
+the gain comes from consistency: Sage-A1.5 solves more sub-steps in all three
+seeds (+4.5 points) but no more in at least one seed, and it writes 3.6 times
+as many tokens per sub-step. Our harness reproduces SciCode's reference
+solutions and the published IFBench scores of four models to within 2.6
+points. We release the harness and configurations.
+\end{abstract}
+
+\section{Introduction}
+
+Model cards for open-weight models usually give one number per benchmark, with
+no interval and with the evaluation settings left out. For reasoning models
+these numbers depend on the sampling seed, the token budget and the prompt
+format. A reader who wants to know whether a post-trained model improves on
+its base has little choice but to subtract one card number from another.
+
+Sage-A1.5 \citep{sage} is a Mixture-of-Experts model with 35B parameters, 3B of
+them active per token, post-trained for science from Qwen3.6-35B-A3B
+\citep{qwen36}. Its card reports SciCode \citep{scicode} at 44.3 against 36.6
+for the base model, and IFBench \citep{ifbench} at 81.6 against 64.4. We
+measured both models the same way, several times, to see whether these gains
+hold. Table~\ref{tab:summary} summarises the answer.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Gains of Sage-A1.5 over Qwen3.6-35B-A3B: the card's values and our
+measurements (mean of three seeds, paired 95\% CI).}
+\label{tab:summary}
+\begin{tabular}{lrrr}
+\toprule
+Benchmark & Card & Measured & 95\% CI \\
+\midrule
+IFBench, prompt-level strict, 65,536 tokens & $+17.2$ & $+15.7$ & \ci{+12.0}{+19.4} \\
+SciCode sub-steps, standard setting & $+7.7$ & $+2.5$ & \ci{+0.5}{+4.7} \\
+SciCode sub-steps, with background & $+7.7$ & $+0.5$ & \ci{-2.6}{+3.4} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Our contributions:
+\begin{itemize}
+\item An evaluation harness for SciCode and IFBench with seeded runs,
+  bootstrap intervals and paired comparisons, checked against SciCode's
+  reference solutions and against the published IFBench scores of four models
+  (Section~\ref{sec:validation}).
+\item Evidence that the IFBench gain is real and close to the reported value
+  once answers can finish, and that a 32,768-token budget cuts 6\% of answers
+  and understates it (Section~\ref{sec:ifbench}).
+\item Evidence that the SciCode gain is 2.5 points in the standard setting and
+  0.5 with background, against 7.7 on the card (Section~\ref{sec:scicode}).
+\item An analysis showing that the standard-setting gain is consistency rather
+  than coverage, bought with 3.6 times the tokens
+  (Section~\ref{sec:consistency}).
+\item Baselines for Qwen3.5-4B and 9B \citep{qwen35} under the same protocol
+  (Section~\ref{sec:small}).
+\end{itemize}
+
+\section{Related work}
+
+Benchmark scores of language models vary with the seed and the prompt, often
+by amounts comparable to the differences being reported.
+\citet{madaan2024} measure this variance across benchmarks and checkpoints.
+\citet{miller2024} argues for reporting standard errors and paired tests in
+model evaluations, which is the protocol we follow.
+\citet{hochlehnert2025} find that many reported gains in mathematical
+reasoning shrink or disappear when models are re-evaluated with several seeds
+and fixed settings. We apply the same kind of check to scientific code and
+instruction following, for one post-trained model and its base.
+
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Models.} Table~\ref{tab:models} lists the four models, all served
+in BF16 from the revisions shown.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Models and the Hugging Face revisions evaluated.}
+\label{tab:models}
+\begin{tabular}{llll}
+\toprule
+Model & Repository & Revision & Architecture \\
+\midrule
+Sage-A1.5 & \texttt{InternScience/Sage-A1.5} & \texttt{0e3205c} & MoE, 35B total, 3B active \\
+Qwen3.6-35B-A3B & \texttt{Qwen/Qwen3.6-35B-A3B} & \texttt{345d467} & MoE, 35B total, 3B active \\
+Qwen3.5-9B & \texttt{Qwen/Qwen3.5-9B} & \texttt{c202236} & dense \\
+Qwen3.5-4B & \texttt{Qwen/Qwen3.5-4B} & \texttt{851bf6e} & dense \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{SciCode.} The test split has 65 main problems with 288 graded
+sub-steps; SciCode supplies the code for three more. Prompts, test scripts and
+grading come from the official SciCode code at a pinned commit. The main
+metric is the share of sub-steps whose code passes its tests. We also report
+the share of main problems whose sub-steps all pass. SciCode has two official
+settings. In the standard one the prompt describes the sub-step; in the other,
+it also includes a background written by scientists that explains the science
+the sub-step needs, often with its formulas. We run both. Each sub-step may
+use up to 65,536 output tokens, and each test script runs for at most 30
+minutes, as in the official harness. Code runs with numpy 1.26.4 and scipy
+1.13.1; Section~\ref{sec:validation} explains why the versions matter.
+
+\paragraph{IFBench.} IFBench has 300 prompts whose constraints are checked by
+code. The main metric is prompt-level strict accuracy. The main run allows
+32,768 output tokens. Answers that hit this limit are rerun with 65,536 tokens
+and replace the originals. An answer that finished within 32,768 tokens is also
+a valid sample under the larger budget, so the swap gives the score at 65,536
+tokens without rerunning every prompt.
+
+\paragraph{Sampling and serving.} All models use the thinking-mode settings
+that the Qwen3.6 and Qwen3.5 cards recommend for general tasks, which are also
+the settings the Sage-A1.5 card recommends: temperature 1.0, top-$p$ 0.95,
+top-$k$ 20, min-$p$ 0, presence penalty 1.5 and repetition penalty 1.0. We
+serve the models with vLLM 0.33.0 \citep{vllm} on one NVIDIA RTX PRO 6000
+Blackwell (96 GB), with a 131,072-token context and the \texttt{qwen3}
+reasoning parser. Every configuration runs with seeds 0, 1 and 2.
+
+\paragraph{Statistics.} For each model we report the mean of the three
+per-seed scores with its standard error, and a 95\% interval from 10,000
+bootstrap resamples over test items, where each item is first averaged over
+seeds. SciCode resamples whole main problems, because the sub-steps of a
+problem depend on each other. Differences between models come from a paired
+bootstrap over the same items, with a two-sided bootstrap $p$-value. For
+SciCode we also record, for each sub-step, whether it is solved in all three
+seeds (consistency) and in at least one (coverage).
+
+\section{Validating the harness}
+\label{sec:validation}
+
+\paragraph{Reference solutions.} SciCode publishes reference code only for its
+validation split. Graded by our harness, 48 of the 50 sub-steps pass. The two
+failures come from the data: in step 78.3 the reference function returns an
+array of shape (10001, 2) while the stored target has shape (2, 2), and in
+step 70.8 the reference output is not close to the stored target.
+
+\paragraph{Library versions.} Two test problems (4 sub-steps) import
+\texttt{scipy.integrate.simps}, which SciPy removed in version 1.14. SciCode
+does not pin SciPy, so in a fresh environment every model fails these
+sub-steps at import, whatever code it writes. That is 1.4\% of graded
+sub-steps and 3.1\% of main problems. We pin scipy 1.13.1.
+
+\paragraph{Agreement with the official code.} Unit tests check our SciCode
+prompts and test scripts against the official prompt builder on real
+problems, and our IFBench verdicts against IFBench's own evaluation code on
+the 300 sample responses it ships.
+
+\paragraph{Published scores.} Table~\ref{tab:external} compares our IFBench
+scores at 65,536 tokens with each model's card. All four card values fall
+inside our intervals, and the largest difference is 2.6 points. The Sage-A1.5
+card used an older, 294-prompt version of IFBench.
+
+\begin{table}[h]
+\centering
+\small
+\caption{IFBench prompt-level strict accuracy at 65,536 tokens, against the
+value on each model's card.}
+\label{tab:external}
+\begin{tabular}{lrrr}
+\toprule
+Model & Measured, mean $\pm$ SE & 95\% CI & Card \\
+\midrule
+Sage-A1.5 & 79.0 $\pm$ 0.9 & \ci{75.1}{82.8} & 81.6 \\
+Qwen3.6-35B-A3B & 63.3 $\pm$ 0.8 & \ci{58.6}{68.0} & 64.4 \\
+Qwen3.5-9B & 63.8 $\pm$ 1.4 & \ci{59.1}{68.3} & 64.5 \\
+Qwen3.5-4B & 59.7 $\pm$ 0.7 & \ci{55.0}{64.3} & 59.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+\label{sec:results}
+
+Figure~\ref{fig:intervals} shows the scores of both models on both benchmarks
+next to the card's values. Tables~\ref{tab:ifbench} and~\ref{tab:scicode}
+give the numbers, and Appendix~\ref{app:seeds} the score of every seed.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_intervals.pdf}
+\caption{Measured scores (mean of three seeds, 95\% bootstrap CI) and the
+values on the Sage-A1.5 card. The card gives one number per model, so the
+diamonds repeat across settings. In SciCode with background the two models
+score almost the same, while the card's values are 7.7 points apart.}
+\label{fig:intervals}
+\end{figure}
+
+\subsection{IFBench}
+\label{sec:ifbench}
+
+\begin{table}[t]
+\centering
+\small
+\caption{IFBench, prompt-level strict accuracy. The gain is Sage-A1.5 minus
+Qwen3.6, from a paired bootstrap over the 300 prompts.}
+\label{tab:ifbench}
+\begin{tabular}{lrrrrr}
+\toprule
+Budget & Qwen3.6 & Sage-A1.5 & Gain & 95\% CI & $p$ \\
+\midrule
+32,768 tokens & 62.8 \ci{58.0}{67.4} & 76.7 \ci{72.6}{80.6} & $+13.9$ & \ci{+10.3}{+17.4} & $<0.001$ \\
+65,536 tokens & 63.3 \ci{58.6}{68.0} & 79.0 \ci{75.1}{82.8} & $+15.7$ & \ci{+12.0}{+19.4} & $<0.001$ \\
+Model card & 64.4 & 81.6 & $+17.2$ & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With 32,768 tokens, 57 of Qwen3.6's 900 answers (6.3\%) and 54 of Sage-A1.5's
+(6.0\%) hit the limit before the model finished reasoning. A cut answer has
+no final response and scores zero. On the answers that did finish, strict
+accuracy is 67.0 for Qwen3.6 and 81.4 for Sage-A1.5. Rerun with 65,536 tokens,
+25 of Qwen3.6's 57 cut answers and 13 of Sage-A1.5's 54 are cut again.
+
+With the reruns swapped in, Sage-A1.5 scores 79.0 and the card's 81.6 falls
+inside its interval. The remaining 2.6 points are within the spread of our
+seeds (77.3 to 80.3) and may partly reflect the change of IFBench from 294 to
+300 prompts. The gain of 15.7 points \ci{12.0}{19.4} contains the card's 17.2.
+
+Sage-A1.5 gains most on constraints about words (62.5\% of instructions
+followed, against 39.0\%) and on repeating text verbatim (51.9\% against
+14.8\%). Appendix~\ref{app:families} gives every instruction family.
+
+\subsection{SciCode}
+\label{sec:scicode}
+
+\begin{table}[t]
+\centering
+\small
+\caption{SciCode test split. Scores are means of three seeds with 95\%
+bootstrap CIs over the 65 problems. The difference is Sage-A1.5 minus Qwen3.6,
+from a paired bootstrap.}
+\label{tab:scicode}
+\begin{tabular}{llrrrr}
+\toprule
+Setting & Metric & Qwen3.6 & Sage-A1.5 & Difference & $p$ \\
+\midrule
+Standard & sub-steps & 27.9 \ci{21.9}{34.0} & 30.4 \ci{24.3}{36.7} & $+2.5$ \ci{+0.5}{+4.7} & 0.016 \\
+         & main problems & 4.1 & 5.1 & $+1.0$ \ci{-1.0}{+3.1} & 0.43 \\
+With background & sub-steps & 38.3 \ci{31.9}{45.2} & 38.8 \ci{32.8}{45.2} & $+0.5$ \ci{-2.6}{+3.4} & 0.77 \\
+         & main problems & 11.8 \ci{5.6}{19.0} & 9.2 \ci{4.6}{14.9} & $-2.6$ \ci{-7.2}{+1.5} & 0.31 \\
+\midrule
+Model card & sub-steps & 36.6 & 44.3 & $+7.7$ & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the standard setting Sage-A1.5 leads its base by 2.5 points
+\ci{+0.5}{+4.7}, about a third of the card's difference. With background both
+models gain 8 to 10 points and end up 0.5 points apart, with an interval from
+$-2.6$ to 3.4. Neither interval contains 7.7.
+
+\paragraph{Where the card's values fall.} In the standard setting both card
+values lie outside our intervals: 36.6 against \ci{21.9}{34.0} for Qwen3.6,
+and 44.3 against \ci{24.3}{36.7} for Sage-A1.5. With background, Qwen3.6's
+36.6 lies within the range of our three seeds (36.5 to 39.6). Sage-A1.5's 44.3
+is inside the item-level interval but 5.5 points above our mean and 4.0 points
+above our best seed (40.3). The card does not state its setting, so we claim
+only that the with-background setting brings both card values close, and that
+in this setting the two models score the same.
+
+\subsection{Effect of the background}
+
+Paired over problems, the background adds 10.4 points to Qwen3.6
+\ci{+6.0}{+15.4} and 8.3 points to Sage-A1.5 \ci{+3.6}{+13.4}. The difference
+between these two gains, $-2.1$ \ci{-5.6}{+1.3}, is not significant. The data
+therefore do not show that the background closes the gap between the models;
+they show that the gap is small in both settings. With background the two
+models solve different sub-steps (126 of the 139 that each solves are shared)
+but exactly the same number: 48.3\% in at least one seed and 28.8\% in all
+three.
+
+\subsection{Consistency and coverage}
+\label{sec:consistency}
+
+\begin{table}[t]
+\centering
+\small
+\caption{SciCode in the standard setting, per sub-step over three seeds.
+Differences are Sage-A1.5 minus Qwen3.6, with 95\% CIs from a bootstrap over
+problems.}
+\label{tab:consistency}
+\begin{tabular}{lrrrr}
+\toprule
+Sub-steps & Qwen3.6 & Sage-A1.5 & Difference & 95\% CI \\
+\midrule
+solved on average (pass@1) & 27.9 & 30.4 & $+2.5$ & \ci{+0.5}{+4.7} \\
+solved in all 3 seeds & 16.3 & 20.8 & $+4.5$ & \ci{+1.0}{+8.6} \\
+solved in at least 1 of 3 seeds & 39.6 & 37.8 & $-1.7$ & \ci{-5.2}{+1.8} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:consistency} breaks down the standard-setting gain. Sage-A1.5
+solves more sub-steps in every run, but not more sub-steps overall. Counting a
+sub-step as solved when it passes in at least two of three seeds, both models
+solve 75 of the 288, only Sage-A1.5 solves 19, only Qwen3.6 solves 5, and
+neither solves 189. Across all six runs, 43.4\% of sub-steps are solved at
+least once.
+
+Post-training made Sage-A1.5 more reliable on sub-steps that its base could
+already solve some of the time. \citet{yue2025} report the same pattern for
+reinforcement learning with verifiable rewards: pass@1 rises while coverage
+stays flat. With three samples per sub-step our estimate of coverage is
+coarse.
+
+\subsection{Token cost}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Output tokens per answer, reasoning included.}
+\label{tab:tokens}
+\begin{tabular}{lrr}
+\toprule
+ & Qwen3.6 & Sage-A1.5 \\
+\midrule
+SciCode, standard, mean & 4,695 & 16,782 \\
+SciCode, standard, median & 2,470 & 10,186 \\
+SciCode, standard, 95th percentile & 14,931 & 62,034 \\
+SciCode, standard, share cut at 65,536 & 0.3\% & 4.6\% \\
+SciCode, with background, mean & 4,552 & 14,316 \\
+IFBench, mean & 7,751 & 10,227 \\
+IFBench, median & 4,544 & 7,808 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On SciCode, Sage-A1.5 writes 3.6 times as many tokens per sub-step as its base
+for its 2.5-point gain (Table~\ref{tab:tokens}). One in twenty of its answers
+is longer than 62,000 tokens, and 4.6\% hit the 65,536 limit, against 0.3\%
+for Qwen3.6.
+
+\subsection{How the code fails}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Failed sub-step runs in SciCode's standard setting, out of 864 per
+model (288 sub-steps, three seeds).}
+\label{tab:failures}
+\begin{tabular}{lrr}
+\toprule
+Cause & Qwen3.6 & Sage-A1.5 \\
+\midrule
+Wrong numerical result (\texttt{AssertionError}) & 396 & 348 \\
+Wrong array shape or values (\texttt{ValueError}) & 83 & 99 \\
+Undefined name (\texttt{NameError}) & 61 & 63 \\
+Answer cut at the token limit & 3 & 40 \\
+Other (\texttt{IndexError}, \texttt{TypeError}, timeouts, syntax) & 80 & 51 \\
+\midrule
+Total & 623 & 601 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Most failures are code that runs and returns wrong numbers
+(Table~\ref{tab:failures}). Each model makes three syntax errors. Compared with
+its base, Sage-A1.5 has fewer wrong results and more answers that never
+finish. A training reward that only checks whether code runs would reward most
+of these failures, so it needs to compare numerical output, as SciCode's tests
+do.
+
+\section{Smaller models of the same family}
+\label{sec:small}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Qwen3.5-4B and 9B under the same protocol, with the two larger models
+for reference. SciCode in the standard setting; IFBench at 65,536 tokens
+unless noted.}
+\label{tab:small}
+\begin{tabular}{lrrrr}
+\toprule
+ & Qwen3.5-4B & Qwen3.5-9B & Qwen3.6 & Sage-A1.5 \\
+\midrule
+SciCode sub-steps & 17.5 \ci{13.0}{22.1} & 20.0 \ci{14.8}{25.6} & 27.9 & 30.4 \\
+\quad solved in at least 1 of 3 seeds & 26.4 & 28.5 & 39.6 & 37.8 \\
+\quad solved in all 3 seeds & 9.0 & 12.2 & 16.3 & 20.8 \\
+SciCode main problems & 0.5 & 2.1 & 4.1 & 5.1 \\
+SciCode tokens per answer & 8,982 & 6,196 & 4,695 & 16,782 \\
+IFBench, 32,768 tokens & 57.7 & 61.8 & 62.8 & 76.7 \\
+IFBench & 59.7 & 63.8 & 63.3 & 79.0 \\
+IFBench answers cut at 32,768 & 14.3\% & 11.6\% & 6.3\% & 6.0\% \\
+\quad of those, cut again at 65,536 & 83 of 129 & 54 of 104 & 25 of 57 & 13 of 54 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:small} adds Qwen3.5-4B and 9B. On SciCode the 9B leads the 4B
+by 2.5 points \ci{-0.5}{+5.8}, and they trail Qwen3.6 by 7.9 and 10.4 points.
+In both, coverage is about 9 points above pass@1, the kind of headroom that
+post-training turned into consistency for Sage-A1.5.
+
+The smaller models hit the IFBench token limit far more often, and most of
+their cut answers are cut again at 65,536 tokens. These answers are mostly
+repetition loops. When we compress the last 20,000 characters of each answer
+with zlib, 70 of the 4B's 83 answers that were cut twice shrink to under 15\%
+of their size, against one of the 46 answers that finished. For the 9B the
+count is 40 of 54, and for Sage-A1.5 9 of 13. Doubling the budget recovers a
+third of the 4B's cut answers and half of the 9B's.
+
+\section{Discussion}
+
+The two gains on the Sage-A1.5 card hold up differently. The IFBench gain is
+large, stable across seeds and close to the reported value once answers can
+finish. The SciCode gain is small in the standard setting, absent with
+background, and in neither setting near 7.7. One possible explanation, which
+we have not tested, is that part of what post-training gave Sage-A1.5 is
+scientific knowledge, and the background gives the same knowledge to the base
+model.
+
+Three practices would have made the card's numbers checkable: stating the
+SciCode setting, reporting the token budget with the share of answers that hit
+it, and running several seeds with an interval. Each moved a number in this
+study by two points or more. Comparing a post-trained model with its base
+under the same settings, as we do here, removes most of the remaining
+ambiguity.
+
+\section{Limitations}
+
+We study one post-trained model and its base, so the results say nothing
+general about scientific post-training. Three seeds per model give only coarse
+estimates of coverage and consistency. We do not know how the card's numbers
+were produced; we show which SciCode setting they are close to, not that they
+came from it. The card's IFBench score used an older, 294-prompt version of the
+benchmark. All runs use BF16 weights served by vLLM, and quantized builds may
+score differently.
+
+\section{Code and data}
+
+The harness, model configurations and run scripts are available at
+\url{https://github.com/mpvasilis/sage-reeval}.
+
+\noindent Model revisions are listed in Table~\ref{tab:models}, and the SciCode
+data is \texttt{SciCode1/SciCode} at revision \texttt{4510f6a}. The generated
+answers, with reasoning traces and per-item scores, are available from the
+author. Each model was served on one rented RTX PRO 6000, and the whole study,
+including the smaller models, cost about US\$50 of GPU time.
+
+\begin{thebibliography}{10}
+
+\bibitem[Hochlehnert et~al.(2025)]{hochlehnert2025}
+A.~Hochlehnert, H.~Bhatnagar, V.~Udandarao, S.~Albanie, A.~Prabhu, and
+M.~Bethge.
+\newblock A sober look at progress in language model reasoning: Pitfalls and
+  paths to reproducibility.
+\newblock \emph{arXiv preprint arXiv:2504.07086}, 2025.
+
+\bibitem[{InternScience}(2026)]{sage}
+{InternScience}.
+\newblock Sage-A1.5 model card.
+\newblock \url{https://huggingface.co/InternScience/Sage-A1.5}, 2026.
+
+\bibitem[Kwon et~al.(2023)]{vllm}
+W.~Kwon, Z.~Li, S.~Zhuang, Y.~Sheng, L.~Zheng, C.~H. Yu, J.~E. Gonzalez,
+H.~Zhang, and I.~Stoica.
+\newblock Efficient memory management for large language model serving with
+  {PagedAttention}.
+\newblock In \emph{Proceedings of the 29th Symposium on Operating Systems
+  Principles}, 2023.
+
+\bibitem[Madaan et~al.(2024)]{madaan2024}
+L.~Madaan, A.~K. Singh, R.~Schaeffer, A.~Poulton, S.~Koyejo, P.~Stenetorp,
+S.~Narang, and D.~Hupkes.
+\newblock Quantifying variance in evaluation benchmarks.
+\newblock \emph{arXiv preprint arXiv:2406.10229}, 2024.
+
+\bibitem[Miller(2024)]{miller2024}
+E.~Miller.
+\newblock Adding error bars to evals: A statistical approach to language model
+  evaluations.
+\newblock \emph{arXiv preprint arXiv:2411.00640}, 2024.
+
+\bibitem[Pyatkin et~al.(2025)]{ifbench}
+V.~Pyatkin, S.~Malik, V.~Graf, H.~Ivison, S.~Huang, P.~Dasigi, N.~Lambert, and
+H.~Hajishirzi.
+\newblock Generalizing verifiable instruction following.
+\newblock \emph{arXiv preprint arXiv:2507.02833}, 2025.
+
+\bibitem[{Qwen Team}(2026a)]{qwen35}
+{Qwen Team}.
+\newblock Qwen3.5-4B and Qwen3.5-9B model cards.
+\newblock \url{https://huggingface.co/Qwen/Qwen3.5-9B}, 2026.
+
+\bibitem[{Qwen Team}(2026b)]{qwen36}
+{Qwen Team}.
+\newblock Qwen3.6-35B-A3B model card.
+\newblock \url{https://huggingface.co/Qwen/Qwen3.6-35B-A3B}, 2026.
+
+\bibitem[Tian et~al.(2024)]{scicode}
+M.~Tian, L.~Gao, S.~D. Zhang, X.~Chen, C.~Fan, X.~Guo, R.~Haas, P.~Ji,
+K.~Krongchon, Y.~Li, et~al.
+\newblock {SciCode}: A research coding benchmark curated by scientists.
+\newblock In \emph{Advances in Neural Information Processing Systems, Datasets
+  and Benchmarks Track}, 2024.
+
+\bibitem[Yue et~al.(2025)]{yue2025}
+Y.~Yue, Z.~Chen, R.~Lu, A.~Zhao, Z.~Wang, Y.~Yue, S.~Song, and G.~Huang.
+\newblock Does reinforcement learning really incentivize reasoning capacity in
+  {LLMs} beyond the base model?
+\newblock \emph{arXiv preprint arXiv:2504.13837}, 2025.
+
+\end{thebibliography}
+
+\appendix
+
+\section{Scores per seed}
+\label{app:seeds}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Benchmark & Model & Seed 0 & Seed 1 & Seed 2 & Mean $\pm$ SE \\
+\midrule
+SciCode, standard & Qwen3.6 & 26.7 & 26.7 & 30.2 & 27.9 $\pm$ 1.2 \\
+ & Sage-A1.5 & 30.9 & 29.9 & 30.6 & 30.4 $\pm$ 0.3 \\
+ & Qwen3.5-9B & 18.4 & 20.1 & 21.5 & 20.0 $\pm$ 0.9 \\
+ & Qwen3.5-4B & 15.3 & 18.4 & 18.8 & 17.5 $\pm$ 1.1 \\
+SciCode, with background & Qwen3.6 & 39.6 & 36.5 & 38.9 & 38.3 $\pm$ 0.9 \\
+ & Sage-A1.5 & 38.5 & 40.3 & 37.5 & 38.8 $\pm$ 0.8 \\
+IFBench, 32,768 tokens & Qwen3.6 & 60.7 & 64.3 & 63.3 & 62.8 $\pm$ 1.1 \\
+ & Sage-A1.5 & 78.3 & 74.0 & 77.7 & 76.7 $\pm$ 1.3 \\
+ & Qwen3.5-9B & 61.7 & 64.0 & 59.7 & 61.8 $\pm$ 1.3 \\
+ & Qwen3.5-4B & 58.0 & 56.7 & 58.3 & 57.7 $\pm$ 0.5 \\
+IFBench, 65,536 tokens & Qwen3.6 & 62.0 & 64.7 & 63.3 & 63.3 $\pm$ 0.8 \\
+ & Sage-A1.5 & 80.3 & 77.3 & 79.3 & 79.0 $\pm$ 0.9 \\
+ & Qwen3.5-9B & 63.3 & 66.3 & 61.7 & 63.8 $\pm$ 1.4 \\
+ & Qwen3.5-4B & 60.0 & 58.3 & 60.7 & 59.7 $\pm$ 0.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{IFBench by instruction family}
+\label{app:families}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Share of instructions followed (strict), three seeds pooled, at
+32,768 tokens.}
+\begin{tabular}{lrrrr}
+\toprule
+Family & Instructions per seed & Qwen3.6 & Sage-A1.5 & Difference \\
+\midrule
+repeat & 9 & 14.8 & 51.9 & $+37.1$ \\
+words & 89 & 39.0 & 62.5 & $+23.5$ \\
+sentence & 28 & 65.5 & 78.6 & $+13.1$ \\
+ratio & 44 & 56.8 & 67.4 & $+10.6$ \\
+count & 65 & 86.7 & 94.4 & $+7.7$ \\
+format & 98 & 82.0 & 89.1 & $+7.1$ \\
+custom & 11 & 57.6 & 48.5 & $-9.1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The drop on custom instructions rests on 11 instructions per seed and supports
+no conclusion.
+
+\end{document}

@@ -1,0 +1,43 @@
+# Qwen3.6-35B-A3B, the base Sage-A1.5 is built on. Shows what Sage's
+# post-training bought on each benchmark.
+name: qwen3.6-35b-a3b
+base_url: http://127.0.0.1:8000/v1
+model: qwen3.6-35b-a3b
+# Sage ran at 128 per benchmark, which with two benchmarks in parallel put
+# 256 long requests against a KV cache that holds about 64 and caused
+# thousands of preemptions. Concurrency changes speed, not outputs.
+concurrency: 48
+request_timeout_s: 7200
+
+# Qwen3.6 model card, thinking mode, general tasks. These match Sage's
+# recommended values, so both models see identical sampling.
+sampling:
+  temperature: 1.0
+  top_p: 0.95
+  presence_penalty: 1.5
+extra_body:
+  top_k: 20
+  min_p: 0.0
+  repetition_penalty: 1.0
+
+serve:
+  hf_repo: Qwen/Qwen3.6-35B-A3B
+  command:
+    - /opt/venv-vllm/bin/vllm
+    - serve
+    - Qwen/Qwen3.6-35B-A3B
+    - --served-model-name
+    - qwen3.6-35b-a3b
+    - --host
+    - 127.0.0.1
+    - --port
+    - "8000"
+    - --max-model-len
+    - "131072"
+    - --reasoning-parser
+    - qwen3
+    - --language-model-only
+    - --gpu-memory-utilization
+    - "0.92"
+    - --max-num-seqs
+    - "128"

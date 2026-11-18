@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+
+# Fetched by scripts/fetch_data.py, never committed
+data/
+third_party/
+
+# Run outputs (results-smoke/ and other results-* directories too)
+results*/
+logs*/

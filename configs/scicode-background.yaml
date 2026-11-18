@@ -1,0 +1,17 @@
+# SciCode in its other official setting: every step prompt carries the
+# scientist-written background. One seed per model; the question is whether
+# the scores reported for Sage-A1.5 and Qwen3.6 come from this setting.
+# Everything else matches configs/baseline.yaml.
+
+seeds: [0]
+results_dir: results-background
+
+benchmarks:
+  scicode:
+    split: test
+    with_background: true
+    max_tokens: 65536
+    exec_timeout_s: 1800
+    exec_workers: 16
+    data_dir: data/scicode
+    scicode_repo: third_party/SciCode

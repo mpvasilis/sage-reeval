@@ -1,0 +1,11 @@
+# IFBench prompts whose answer hit the 32,768-token cap in the baseline,
+# rerun with twice the budget. Pick them with
+#   --ids-file reruns/<model>.ifbench.json   (made by scripts/truncated_ids.py)
+# scripts/budget_adjusted.py then swaps these answers into the baseline.
+
+seeds: [0, 1, 2]
+results_dir: results-budget
+
+benchmarks:
+  ifbench:
+    max_tokens: 65536

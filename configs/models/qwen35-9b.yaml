@@ -1,0 +1,39 @@
+# Qwen3.5-9B, a dense model from the same family as Qwen3.6, thinking mode
+# by default.
+name: qwen3.5-9b
+base_url: http://127.0.0.1:8000/v1
+model: qwen3.5-9b
+concurrency: 128
+request_timeout_s: 7200
+
+# Qwen3.5 model card, thinking mode, general tasks.
+sampling:
+  temperature: 1.0
+  top_p: 0.95
+  presence_penalty: 1.5
+extra_body:
+  top_k: 20
+  min_p: 0.0
+  repetition_penalty: 1.0
+
+serve:
+  hf_repo: Qwen/Qwen3.5-9B
+  command:
+    - /opt/venv-vllm/bin/vllm
+    - serve
+    - Qwen/Qwen3.5-9B
+    - --served-model-name
+    - qwen3.5-9b
+    - --host
+    - 127.0.0.1
+    - --port
+    - "8000"
+    - --max-model-len
+    - "131072"
+    - --reasoning-parser
+    - qwen3
+    - --language-model-only
+    - --gpu-memory-utilization
+    - "0.92"
+    - --max-num-seqs
+    - "256"

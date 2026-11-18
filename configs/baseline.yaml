@@ -1,0 +1,20 @@
+# Baseline evaluation plan. Run from the repo root.
+#
+# Every model is scored with the same seeds, the same benchmark settings and
+# the sampling parameters its own model card recommends (see configs/models/).
+
+seeds: [0, 1, 2]
+results_dir: results
+
+benchmarks:
+  scicode:
+    split: test                # 65 problems; validation has 15
+    with_background: false     # the standard SciCode setting
+    max_tokens: 65536          # reasoning plus code, per sub-step
+    exec_timeout_s: 1800       # same per-script limit as the official harness
+    exec_workers: 16
+    data_dir: data/scicode
+    scicode_repo: third_party/SciCode
+
+  ifbench:
+    max_tokens: 32768

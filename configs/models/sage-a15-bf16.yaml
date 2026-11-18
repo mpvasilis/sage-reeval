@@ -1,0 +1,42 @@
+# Sage-A1.5 in BF16, served by vLLM. Reference point for every comparison.
+name: sage-a1.5-bf16
+base_url: http://127.0.0.1:8000/v1
+model: sage-a1.5
+# The baseline ran at 128 per benchmark; with two benchmarks in parallel that
+# put 256 long requests against a KV cache that holds about 64 and caused
+# thousands of preemptions. Later runs use 48. Concurrency changes speed,
+# not outputs.
+concurrency: 48
+request_timeout_s: 7200
+
+# Recommended sampling from the Sage-A1.5 model card.
+sampling:
+  temperature: 1.0
+  top_p: 0.95
+  presence_penalty: 1.5
+extra_body:
+  top_k: 20
+  min_p: 0.0
+  repetition_penalty: 1.0
+
+serve:
+  hf_repo: InternScience/Sage-A1.5
+  command:
+    - /opt/venv-vllm/bin/vllm
+    - serve
+    - InternScience/Sage-A1.5
+    - --served-model-name
+    - sage-a1.5
+    - --host
+    - 127.0.0.1
+    - --port
+    - "8000"
+    - --max-model-len
+    - "131072"
+    - --reasoning-parser
+    - qwen3
+    - --language-model-only
+    - --gpu-memory-utilization
+    - "0.92"
+    - --max-num-seqs
+    - "128"

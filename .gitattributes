@@ -1,0 +1,2 @@
+# Shell scripts run on Linux GPU boxes; CRLF line endings would break them.
+* text=auto eol=lf
