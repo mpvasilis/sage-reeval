@@ -16,9 +16,8 @@
 
 \newcommand{\ci}[2]{[$#1$, $#2$]}
 
-\title{Re-evaluating Sage-A1.5:\\
-The Instruction-Following Gain Reproduces,\\
-the Scientific-Code Gain Does Not}
+\title{The Instruction-Following Gain of Sage-A1.5 Reproduces,\\
+Its Scientific-Code Gain Does Not}
 \author{Vasileios Balafas}
 \date{November 2026}
 
@@ -34,7 +33,7 @@ with a 65,536-token budget it is 15.7 points (95\% CI 12.0 to 19.4). The SciCode
 gain does not. It is 2.5 points (0.5 to 4.7) in SciCode's standard setting and
 0.5 points ($-2.6$ to 3.4) when the prompt includes SciCode's scientist-written
 background, the setting closest to the card's scores. In the standard setting
-the gain comes from consistency: Sage-A1.5 solves more sub-steps in all three
+the gain comes from consistency. Sage-A1.5 solves more sub-steps in all three
 seeds (+4.5 points) but no more in at least one seed, and it writes 3.6 times
 as many tokens per sub-step. Our harness reproduces SciCode's reference
 solutions and the published IFBench scores of four models to within 2.6
@@ -59,7 +58,7 @@ hold. Table~\ref{tab:summary} summarises the answer.
 \begin{table}[h]
 \centering
 \small
-\caption{Gains of Sage-A1.5 over Qwen3.6-35B-A3B: the card's values and our
+\caption{Gains of Sage-A1.5 over Qwen3.6-35B-A3B on the card and in our
 measurements (mean of three seeds, paired 95\% CI).}
 \label{tab:summary}
 \begin{tabular}{lrrr}
@@ -127,16 +126,16 @@ Qwen3.5-4B & \texttt{Qwen/Qwen3.5-4B} & \texttt{851bf6e} & dense \\
 \end{table}
 
 \paragraph{SciCode.} The test split has 65 main problems with 288 graded
-sub-steps; SciCode supplies the code for three more. Prompts, test scripts and
+sub-steps, and SciCode supplies the code for three more. Prompts, test scripts and
 grading come from the official SciCode code at a pinned commit. The main
 metric is the share of sub-steps whose code passes its tests. We also report
 the share of main problems whose sub-steps all pass. SciCode has two official
-settings. In the standard one the prompt describes the sub-step; in the other,
+settings. In the standard one the prompt describes the sub-step. In the other
 it also includes a background written by scientists that explains the science
 the sub-step needs, often with its formulas. We run both. Each sub-step may
 use up to 65,536 output tokens, and each test script runs for at most 30
 minutes, as in the official harness. Code runs with numpy 1.26.4 and scipy
-1.13.1; Section~\ref{sec:validation} explains why the versions matter.
+1.13.1, and Section~\ref{sec:validation} explains why the versions matter.
 
 \paragraph{IFBench.} IFBench has 300 prompts whose constraints are checked by
 code. The main metric is prompt-level strict accuracy. The main run allows
@@ -145,10 +144,10 @@ and replace the originals. An answer that finished within 32,768 tokens is also
 a valid sample under the larger budget, so the swap gives the score at 65,536
 tokens without rerunning every prompt.
 
-\paragraph{Sampling and serving.} All models use the thinking-mode settings
-that the Qwen3.6 and Qwen3.5 cards recommend for general tasks, which are also
-the settings the Sage-A1.5 card recommends: temperature 1.0, top-$p$ 0.95,
-top-$k$ 20, min-$p$ 0, presence penalty 1.5 and repetition penalty 1.0. We
+\paragraph{Sampling and serving.} All models use temperature 1.0, top-$p$
+0.95, top-$k$ 20, min-$p$ 0, presence penalty 1.5 and repetition penalty 1.0.
+These are the settings that the Qwen3.6 and Qwen3.5 cards recommend for
+general tasks in thinking mode, and the Sage-A1.5 card recommends the same. We
 serve the models with vLLM 0.33.0 \citep{vllm} on one NVIDIA RTX PRO 6000
 Blackwell (96 GB), with a 131,072-token context and the \texttt{qwen3}
 reasoning parser. Every configuration runs with seeds 0, 1 and 2.
@@ -167,7 +166,7 @@ seeds (consistency) and in at least one (coverage).
 
 \paragraph{Reference solutions.} SciCode publishes reference code only for its
 validation split. Graded by our harness, 48 of the 50 sub-steps pass. The two
-failures come from the data: in step 78.3 the reference function returns an
+failures come from the data. In step 78.3 the reference function returns an
 array of shape (10001, 2) while the stored target has shape (2, 2), and in
 step 70.8 the reference output is not close to the stored target.
 
@@ -287,7 +286,7 @@ models gain 8 to 10 points and end up 0.5 points apart, with an interval from
 $-2.6$ to 3.4. Neither interval contains 7.7.
 
 \paragraph{Where the card's values fall.} In the standard setting both card
-values lie outside our intervals: 36.6 against \ci{21.9}{34.0} for Qwen3.6,
+values lie outside our intervals, 36.6 against \ci{21.9}{34.0} for Qwen3.6
 and 44.3 against \ci{24.3}{36.7} for Sage-A1.5. With background, Qwen3.6's
 36.6 lies within the range of our three seeds (36.5 to 39.6). Sage-A1.5's 44.3
 is inside the item-level interval but 5.5 points above our mean and 4.0 points
@@ -300,10 +299,10 @@ in this setting the two models score the same.
 Paired over problems, the background adds 10.4 points to Qwen3.6
 \ci{+6.0}{+15.4} and 8.3 points to Sage-A1.5 \ci{+3.6}{+13.4}. The difference
 between these two gains, $-2.1$ \ci{-5.6}{+1.3}, is not significant. The data
-therefore do not show that the background closes the gap between the models;
-they show that the gap is small in both settings. With background the two
+therefore do not show that the background closes the gap between the models.
+They show that the gap is small in both settings. With background the two
 models solve different sub-steps (126 of the 139 that each solves are shared)
-but exactly the same number: 48.3\% in at least one seed and 28.8\% in all
+but exactly the same number, 48.3\% in at least one seed and 28.8\% in all
 three.
 
 \subsection{Consistency and coverage}
@@ -336,8 +335,8 @@ least once.
 
 Post-training made Sage-A1.5 more reliable on sub-steps that its base could
 already solve some of the time. \citet{yue2025} report the same pattern for
-reinforcement learning with verifiable rewards: pass@1 rises while coverage
-stays flat. With three samples per sub-step our estimate of coverage is
+reinforcement learning with verifiable rewards, where pass@1 rises while
+coverage stays flat. With three samples per sub-step our estimate of coverage is
 coarse.
 
 \subsection{Token cost}
@@ -404,8 +403,8 @@ do.
 \centering
 \small
 \caption{Qwen3.5-4B and 9B under the same protocol, with the two larger models
-for reference. SciCode in the standard setting; IFBench at 65,536 tokens
-unless noted.}
+for reference. SciCode is in the standard setting and IFBench at 65,536
+tokens unless noted.}
 \label{tab:small}
 \begin{tabular}{lrrrr}
 \toprule
@@ -447,9 +446,9 @@ we have not tested, is that part of what post-training gave Sage-A1.5 is
 scientific knowledge, and the background gives the same knowledge to the base
 model.
 
-Three practices would have made the card's numbers checkable: stating the
-SciCode setting, reporting the token budget with the share of answers that hit
-it, and running several seeds with an interval. Each moved a number in this
+Three practices would have made the card's numbers checkable. The card could
+state the SciCode setting, report the token budget with the share of answers
+that hit it, and run several seeds with an interval. Each moved a number in this
 study by two points or more. Comparing a post-trained model with its base
 under the same settings, as we do here, removes most of the remaining
 ambiguity.
@@ -459,7 +458,7 @@ ambiguity.
 We study one post-trained model and its base, so the results say nothing
 general about scientific post-training. Three seeds per model give only coarse
 estimates of coverage and consistency. We do not know how the card's numbers
-were produced; we show which SciCode setting they are close to, not that they
+were produced. We show which SciCode setting they are close to, not that they
 came from it. The card's IFBench score used an older, 294-prompt version of the
 benchmark. All runs use BF16 weights served by vLLM, and quantized builds may
 score differently.

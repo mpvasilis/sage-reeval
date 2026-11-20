@@ -179,7 +179,7 @@ The whole study cost about US$50 of GPU time.
 
 ```bibtex
 @misc{balafas2026sagereeval,
-  title  = {Re-evaluating {Sage-A1.5}: The Instruction-Following Gain Reproduces, the Scientific-Code Gain Does Not},
+  title  = {The Instruction-Following Gain of {Sage-A1.5} Reproduces, Its Scientific-Code Gain Does Not},
   author = {Balafas, Vasileios},
   year   = {2026},
   url    = {https://github.com/mpvasilis/sage-reeval}
