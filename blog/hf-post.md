@@ -68,7 +68,7 @@ The first three of these moved a score in this study by two points or more.
 
 1. Say which SciCode setting you used. With or without background is a difference of 8 to 10 points.
 2. Report the token budget and how many answers hit it. A truncation rate of 6% cost Sage-A1.5 2.3 points on IFBench.
-3. Run several seeds and report an interval. Single runs of the same model differed by up to 4.3 points.
+3. Run several seeds and report an interval. Single runs of the same 35B model differed by up to 4.3 points.
 4. Pin `scipy<1.14` for SciCode. Two test problems import `scipy.integrate.simps`, which SciPy 1.14 removed, so in a fresh environment every model fails those 4 sub-steps at import.
 5. Compare a model with its own base under the same settings, rather than with a number from another report.
 
@@ -76,4 +76,4 @@ The first three of these moved a score in this study by two points or more.
 
 The harness, configs and run scripts are at [github.com/mpvasilis/sage-reeval](https://github.com/mpvasilis/sage-reeval). Each model runs on a single 96 GB GPU, and everything in this post cost about US$50 of rented GPU time. If you get different numbers, especially for SciCode with background, I'd like to hear about it.
 
-The technical report, with every table and the score of every seed, is at LINK_TO_REPORT.
+The technical report, with every table and the score of every seed, is at [paper/sage-reeval.pdf](https://github.com/mpvasilis/sage-reeval/blob/main/paper/sage-reeval.pdf). The per-item scores behind every number are in the `results` folders of the repository.

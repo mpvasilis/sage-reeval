@@ -7,6 +7,8 @@ __pycache__/
 data/
 third_party/
 
-# Run outputs (results-smoke/ and other results-* directories too)
-results*/
+# Run outputs. Scores, metrics and metadata of the reported runs are tracked.
+# The generations (several hundred MB with reasoning traces) are not.
+results*/**/generations.jsonl
+results-smoke/
 logs*/

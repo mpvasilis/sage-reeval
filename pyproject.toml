@@ -3,6 +3,7 @@ name = "sage-reeval"
 version = "0.1.0"
 description = "Seeded re-evaluation of Sage-A1.5 and Qwen3.6-35B-A3B on SciCode and IFBench"
 readme = "README.md"
+license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 dependencies = [
     "openai>=1.40",

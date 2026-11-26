@@ -1,0 +1,21 @@
+{
+  "metrics": {
+    "instruction_loose": 0.45454545454545453,
+    "instruction_strict": 0.45454545454545453,
+    "prompt_loose": 0.4117647058823529,
+    "prompt_strict": 0.4117647058823529
+  },
+  "primary_metric": "prompt_strict",
+  "n_items_scored": 17,
+  "n_items_total": 300,
+  "n_generation_errors": 0,
+  "diagnostics": {
+    "n_requests": 17,
+    "truncated_rate": 0.17647058823529413,
+    "empty_answer_rate": 0.17647058823529413,
+    "request_error_rate": 0.0,
+    "completion_tokens_mean": 30909.70588235294,
+    "completion_tokens_p95": 65536.0,
+    "latency_s_mean": 1437.2832352941177
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "metrics": {
+    "main_problem": 0.046153846153846156,
+    "subproblem": 0.3055555555555556
+  },
+  "primary_metric": "subproblem",
+  "n_items_scored": 65,
+  "n_items_total": 65,
+  "n_generation_errors": 0,
+  "diagnostics": {
+    "n_requests": 288,
+    "truncated_rate": 0.03819444444444445,
+    "empty_answer_rate": 0.03819444444444445,
+    "request_error_rate": 0.0,
+    "completion_tokens_mean": 16612.402777777777,
+    "completion_tokens_p95": 56470.0,
+    "latency_s_mean": 2371.946375
+  }
+}

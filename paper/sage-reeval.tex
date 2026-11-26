@@ -182,15 +182,18 @@ problems, and our IFBench verdicts against IFBench's own evaluation code on
 the 300 sample responses it ships.
 
 \paragraph{Published scores.} Table~\ref{tab:external} compares our IFBench
-scores at 65,536 tokens with each model's card. All four card values fall
-inside our intervals, and the largest difference is 2.6 points. The Sage-A1.5
-card used an older, 294-prompt version of IFBench.
+scores at 65,536 tokens with published values. The values for Sage-A1.5 and
+Qwen3.6 are the ones on the Sage-A1.5 card, and the values for Qwen3.5 are from
+their own cards. All four fall inside our intervals, and the largest difference
+is 2.6 points. The Sage-A1.5 technical report \citep{sagereport} evaluates on
+294 IFBench prompts, the size of an earlier release, where the current release
+has 300.
 
 \begin{table}[h]
 \centering
 \small
 \caption{IFBench prompt-level strict accuracy at 65,536 tokens, against the
-value on each model's card.}
+published card value.}
 \label{tab:external}
 \begin{tabular}{lrrr}
 \toprule
@@ -459,8 +462,11 @@ We study one post-trained model and its base, so the results say nothing
 general about scientific post-training. Three seeds per model give only coarse
 estimates of coverage and consistency. We do not know how the card's numbers
 were produced. We show which SciCode setting they are close to, not that they
-came from it. The card's IFBench score used an older, 294-prompt version of the
-benchmark. All runs use BF16 weights served by vLLM, and quantized builds may
+came from it. The SciCode difference in the standard setting is significant in
+the paired test over problems ($p = 0.016$). A Welch test on the three seed
+means of each model, which ignores the pairing, gives $p = 0.15$, so the sign
+of that difference rests on the paired analysis. The Sage-A1.5 report evaluates
+IFBench on 294 prompts \citep{sagereport} and we use the current 300. All runs use BF16 weights served by vLLM, and quantized builds may
 score differently.
 
 \section{Code and data}
@@ -469,9 +475,11 @@ The harness, model configurations and run scripts are available at
 \url{https://github.com/mpvasilis/sage-reeval}.
 
 \noindent Model revisions are listed in Table~\ref{tab:models}, and the SciCode
-data is \texttt{SciCode1/SciCode} at revision \texttt{4510f6a}. The generated
-answers, with reasoning traces and per-item scores, are available from the
-author. Each model was served on one rented RTX PRO 6000, and the whole study,
+data is \texttt{SciCode1/SciCode} at revision \texttt{4510f6a}. Per-item
+scores, metrics and run metadata for every seed are in the repository under
+\texttt{results/}, and the summary tables can be rebuilt from them with the
+commands in the README. The generated answers, with full reasoning traces, are
+available from the author. Each model was served on one rented RTX PRO 6000, and the whole study,
 including the smaller models, cost about US\$50 of GPU time.
 
 \begin{thebibliography}{10}
@@ -487,6 +495,12 @@ M.~Bethge.
 {InternScience}.
 \newblock Sage-A1.5 model card.
 \newblock \url{https://huggingface.co/InternScience/Sage-A1.5}, 2026.
+
+\bibitem[Lou et~al.(2026)]{sagereport}
+Wenjie Lou, Tianshuo Peng, Shiyang Feng, et~al.
+\newblock Sage-A1.5: From long-horizon execution to scientific exploration with
+  capability composition.
+\newblock \emph{arXiv preprint arXiv:2610.28578}, 2026.
 
 \bibitem[Kwon et~al.(2023)]{vllm}
 W.~Kwon, Z.~Li, S.~Zhuang, Y.~Sheng, L.~Zheng, C.~H. Yu, J.~E. Gonzalez,

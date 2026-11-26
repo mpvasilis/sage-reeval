@@ -1,0 +1,13 @@
+sage-reeval
+Copyright 2026 Vasileios Balafas
+
+This product includes code adapted from the following projects, both
+licensed under the Apache License, Version 2.0:
+
+SciCode (https://github.com/scicode-bench/SciCode)
+  Prompt construction and test-script helpers in
+  src/sage_reeval/benchmarks/scicode.py.
+
+IFBench (https://github.com/allenai/IFBench)
+  Strict and loose instruction checks in
+  src/sage_reeval/benchmarks/ifbench.py, ported from evaluation_lib.py.

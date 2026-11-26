@@ -95,6 +95,26 @@ Results go to `results/<model>/<benchmark>/seed<k>/` (generations with full
 reasoning traces, scores, metrics, metadata), and the summary to
 `results/summary.md`.
 
+## Results of the reported runs
+
+The per-item scores, metrics and metadata of every run in the report are in
+this repository, so each number can be recomputed without a GPU:
+
+| Directory | Runs |
+|---|---|
+| `results/` | SciCode (standard) and IFBench (32,768 tokens), four models, three seeds |
+| `results-background/` | SciCode with background, Sage-A1.5 and Qwen3.6, three seeds |
+| `results-budget/` | IFBench items rerun at 65,536 tokens |
+
+```bash
+sage-reeval report --results-dir results --reference sage-a1.5-bf16
+```
+
+rebuilds `results/summary.md` from the `scores.jsonl` files. The generations
+themselves are several hundred MB and are available on request. The harness
+was named `myllm` when the runs were made, which is the package name and path
+that appear in each `meta.json`.
+
 ## Local setup
 
 ```bash
@@ -174,6 +194,11 @@ vast.ai. Sage-A1.5 in BF16 needs a 96 GB card or larger, and 160 GB of disk.
    ```
 
 The whole study cost about US$50 of GPU time.
+
+## License
+
+Apache-2.0, see `LICENSE`. The SciCode and IFBench adapters include code
+adapted from the upstream repositories, both Apache-2.0, as listed in `NOTICE`.
 
 ## Citation
 
