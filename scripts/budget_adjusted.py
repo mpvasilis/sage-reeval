@@ -30,15 +30,23 @@ def _scores(path: Path) -> dict[str, tuple[float, float]]:
     return out
 
 
-def _truncated(path: Path) -> set[str]:
-    out = set()
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
+def _truncated(run_dir: Path) -> int:
+    """Answers still cut in a rerun, from the generations when they are
+    present and from the truncation rate in metrics.json otherwise."""
+    gens = run_dir / "generations.jsonl"
+    if gens.exists():
+        out = set()
+        for line in gens.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 r = json.loads(line)
                 if any(c.get("finish_reason") == "length" for c in r.get("completions", [])):
                     out.add(r["id"])
-    return out
+        return len(out)
+    metrics = run_dir / "metrics.json"
+    if metrics.exists():
+        diag = json.loads(metrics.read_text(encoding="utf-8"))["diagnostics"]
+        return round(diag["truncated_rate"] * diag["n_requests"])
+    return 0
 
 
 def adjusted(base: Path, rerun: Path, model: str) -> dict:
@@ -48,7 +56,7 @@ def adjusted(base: Path, rerun: Path, model: str) -> dict:
         r = rerun / model / BENCH / d.name
         new = _scores(r / "scores.jsonl")
         swapped += len(new)
-        still_cut += len(_truncated(r / "generations.jsonl"))
+        still_cut += _truncated(r)
         scores.update(new)
         per_seed[int(d.name.removeprefix("seed"))] = scores
     seed_scores = [sum(n for n, _ in s.values()) / sum(d for _, d in s.values()) for s in per_seed.values()]
